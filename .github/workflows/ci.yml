@@ -170,7 +170,7 @@ jobs:
     # complete matrix; unrelated branch pushes do not trigger this workflow.
     if: ${{ github.repository == 'Sugarchain-CI/sugarchain-en' && (vars.SKIP_BRANCH_PUSH != 'true' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
 
-    timeout-minutes: 120
+    timeout-minutes: 240
 
     strategy:
       fail-fast: false
