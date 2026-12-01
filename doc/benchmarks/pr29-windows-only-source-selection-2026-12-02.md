@@ -16,7 +16,7 @@ The original S source and its closeout report remain in history. No historical t
 - Retained UCRT measured source: `d02fb439371bcbafd957e8bc4426dc1bfc24fae4`.
 - Retained MSVCRT measured source: `4972fa975359436dae815a7214fc6a4eb66c0859`.
 
-The selected Windows functional change set contains seven files. Necessary include-only dependency hygiene, functional-test permissions, release notes, and CI routing/compatibility changes are reviewed separately. The corrective commit is appended to existing PR history; earlier experimental commits remain recoverable.
+The selected Windows functional change set contains seven files. Necessary include-only dependency hygiene, functional-test permissions, release notes, and CI routing/compatibility changes are reviewed separately. The initial corrective commit was appended to existing PR history; earlier experimental commits remain recoverable. A later ancestor-test diagnosis requires a separately authorized history-repair decision before replacing any published PR branch.
 
 ## Verification requirements
 
@@ -39,3 +39,11 @@ The first complete candidate run identified a missing executable bit on the shar
 The executable bit is corrected. Include-only edits preserve members, signatures, runtime statements, and the exact Windows Yespower bridge; 26 actual-toolchain syntax checks and five platform bridge comparisons passed. Registry download retries are bounded and retain every attempt; 16 offline cases and the actual failed log classifier passed. None of these focused checks substitutes for the required complete final CI run.
 
 The original failed run and all logs remain preserved. Full CI must qualify the final corrected source before merge; actual merged-main CI must qualify the release source independently.
+
+## Additional integrated-CI findings
+
+Native Apple Silicon compilation and its C++20 probe passed, but deployment could not locate the LLVM runtime's transitive libunwind dependency. The reviewed macdeploy correction reads original loader runpaths, preserves install names and propagates application runpaths to plugins. Seventeen offline resolver fixtures passed; actual native packaging and startup verification remain required.
+
+Ancestor batches also exposed an inherited test-fixture ownership error in `pristine_and_loaded_fee_statistics`: two temporary AutoFile objects returned without checked explicit closes. Every original PR revision contains that same fixture. The test repair adds checked closes and preserves all existing assertions; production stream behavior is unchanged.
+
+A new review branch may place the fixture repair first, followed by one logical Windows/build/test/CI change per commit. Its final tree must exactly match the corrected append-only source. Preserve the append-only history on an archive ref and obtain the plan's separate authorization before replacing a published PR branch. Do not disable ancestor checks or qualify the old defective revisions by applying an unrecorded overlay.

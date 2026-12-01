@@ -12,6 +12,8 @@ Changes
 - Resolve optional Windows thread-description APIs at runtime and preserve compatibility when the API is unavailable.
 - Rebuild Windows installers when their executable inputs change.
 - Exclude the later Intel synchronization experiments and shared header-hash reuse from this candidate.
+- Resolve macOS bundle dependencies using their original loader runpaths.
+- Correct platform header dependencies and temporary-file handling in verification fixtures.
 
 Verification and packages
 -------------------------
