@@ -401,7 +401,7 @@ BOOST_AUTO_TEST_CASE(serial_callbacks_yield_to_ready_scheduler_tasks)
     scheduler.scheduleFromNow([&] { callbacks_before_other_task = order.size(); }, 0ms);
     // Expire the callback turn while its first callback is held. Increasing the
     // burst limit must not postpone an already ready task past this deadline.
-    // Check elapsed steady time; a Windows sleep request can undershoot.
+    // Use the same elapsed steady-clock predicate as the callback turn.
     const auto release_at{std::chrono::steady_clock::now() + 2ms};
     while (std::chrono::steady_clock::now() < release_at) {
         std::this_thread::sleep_until(release_at);
