@@ -1757,6 +1757,14 @@ bool BlockManager::WriteBlockUndo(const CBlockUndo& blockundo, BlockValidationSt
         }
 #endif
 
+#ifdef WIN32
+        if (!m_opts.keep_block_files_open) {
+            if (file.fclose() != 0) {
+                LogError("Failed to close block undo file %s: %s", pos.ToString(), SysErrorString(errno));
+                return FatalError(m_opts.notifications, state, _("Failed to close block undo file."));
+            }
+        } else
+#endif
 #if defined(WIN32) || defined(__APPLE__)
         if (!m_undo_writer.Keep(file, pos.nFile)) {
             LogError("Failed to flush block undo file %s: %s", pos.ToString(), SysErrorString(errno));
@@ -1885,9 +1893,14 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlock(const FlatFilePos& p
         }
         m_block_read_stream_num = pos.nFile;
     }
-    auto result{ReadRawBlockImpl(pos, block_part)};
-    if (!result && result.error() == ReadRawError::IO) CloseBlockReadStream();
-    return result;
+    try {
+        auto result{ReadRawBlockImpl(pos, block_part)};
+        if (!m_opts.keep_block_files_open || (!result && result.error() == ReadRawError::IO)) CloseBlockReadStream();
+        return result;
+    } catch (...) {
+        if (!m_opts.keep_block_files_open) CloseBlockReadStream();
+        throw;
+    }
 }
 
 // Windows supplies its retained stream to the common raw record parser.
@@ -2144,6 +2157,15 @@ FlatFilePos BlockManager::WriteBlock(const CBlock& block, int nHeight)
     }
 #endif
 
+#ifdef WIN32
+    if (!m_opts.keep_block_files_open) {
+        if (file.fclose() != 0) {
+            LogError("Failed to close block file %s: %s", pos.ToString(), SysErrorString(errno));
+            m_opts.notifications.fatalError(_("Failed to close file when writing block."));
+            return FlatFilePos();
+        }
+    } else
+#endif
 #if defined(WIN32) || defined(__APPLE__)
     if (!m_block_writer.Keep(file, pos.nFile)) {
         LogError("Failed to flush block file %s: %s", pos.ToString(), SysErrorString(errno));
