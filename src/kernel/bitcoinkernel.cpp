@@ -456,7 +456,7 @@ struct ChainstateManagerOptions {
               .signals = context->m_signals.get()}},
           m_blockman_options{node::BlockManager::Options{
               .chainparams = *context->m_chainparams,
-#ifdef WIN32
+#if defined(WIN32) || defined(__APPLE__)
               .keep_block_files_open = false,
 #endif
               .blocks_dir = blocks_dir,

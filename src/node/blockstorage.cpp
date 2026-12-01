@@ -1757,7 +1757,7 @@ bool BlockManager::WriteBlockUndo(const CBlockUndo& blockundo, BlockValidationSt
         }
 #endif
 
-#ifdef WIN32
+#if defined(WIN32) || defined(__APPLE__)
         if (!m_opts.keep_block_files_open) {
             if (file.fclose() != 0) {
                 LogError("Failed to close block undo file %s: %s", pos.ToString(), SysErrorString(errno));
@@ -1933,6 +1933,7 @@ BlockManager::ReadRawBlockResult BlockManager::ReadRawBlockImpl(const FlatFilePo
             m_block_read_file_num = pos.nFile;
         }
         read_handle = m_block_read_file;
+        if (!m_opts.keep_block_files_open) m_block_read_file.reset();
     }
 
     const int fd{::fileno(read_handle.get())};
@@ -2157,7 +2158,7 @@ FlatFilePos BlockManager::WriteBlock(const CBlock& block, int nHeight)
     }
 #endif
 
-#ifdef WIN32
+#if defined(WIN32) || defined(__APPLE__)
     if (!m_opts.keep_block_files_open) {
         if (file.fclose() != 0) {
             LogError("Failed to close block file %s: %s", pos.ToString(), SysErrorString(errno));
