@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include <crypto/sha256.h>
+#include <crypto/yespower_sha256.h>
 #include <crypto/common.h>
 #if defined(_WIN32) && (defined(__x86_64__) || defined(_M_X64)) && \
     defined(ENABLE_SSE41) && defined(ENABLE_X86_SHANI)
@@ -698,8 +699,9 @@ extern "C" bool YespowerSHA256TryCompress(uint32_t state[8], const uint8_t block
 {
 #if !defined(DISABLE_OPTIMIZED_SHA256)
     // Reuse the compressor selected by the existing CPU detection and self-test.
-    // Before detection, and on CPUs without SHA-NI, Yespower keeps its scalar path.
-    if (Transform == sha256_x86_shani::Transform) {
+    // A selected SSE4 compressor also accepts the same one-block/state ABI.
+    // Before detection or when STANDARD is selected, retain the scalar C path.
+    if (Transform == sha256_x86_shani::Transform || Transform == sha256_sse4::Transform) {
         Transform(state, block, 1);
         return true;
     }
@@ -801,3 +803,14 @@ void SHA256D64(unsigned char* out, const unsigned char* in, size_t blocks)
         --blocks;
     }
 }
+
+#ifdef WIN32
+const char* WindowsYespowerSHA256Backend()
+{
+#if defined(YESPOWER_WINDOWS_SHA_NI) && !defined(DISABLE_OPTIMIZED_SHA256)
+    if (Transform == sha256_x86_shani::Transform) return "x86_shani";
+    if (Transform == sha256_sse4::Transform) return "sse4";
+#endif
+    return "scalar_c";
+}
+#endif

@@ -143,6 +143,10 @@ add_executable(test_bitcoin
   versionbits_tests.cpp
 )
 
+if(WIN32)
+  target_sources(test_bitcoin PRIVATE windows_yespower_sha_tests.cpp)
+endif()
+
 include(TargetDataSources)
 target_json_data_sources(test_bitcoin
   data/base58_encode_decode.json

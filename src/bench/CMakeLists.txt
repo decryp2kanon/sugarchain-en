@@ -111,3 +111,10 @@ endif()
 add_executable(bench_headers_sync headers_sync.cpp ../headerssync.cpp)
 target_link_libraries(bench_headers_sync core_interface bitcoin_common)
 add_windows_application_manifest(bench_headers_sync)
+
+# Direct cold Yespower comparison with process-local SHA backend selection.
+if(WIN32)
+  add_executable(bench_yespower_sha yespower_sha.cpp)
+  target_link_libraries(bench_yespower_sha core_interface bitcoin_common)
+  add_windows_application_manifest(bench_yespower_sha)
+endif()
