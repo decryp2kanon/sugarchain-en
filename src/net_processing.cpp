@@ -2677,14 +2677,20 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
                                     std::chrono::microseconds* local_proof_time, CNode& pfrom,
                                     PendingPresyncLead& lead)
 {
+    // Are these headers connected to each other? This check is much cheaper than Yespower.
+    if (!CheckHeadersAreContinuous(headers)) {
+        Misbehaving(peer, "non-continuous headers sequence");
+        return false;
+    }
+    // Headers that we already have need no new proof, as in AcceptBlockHeader(). They are all
+    // at the front, because the headers are connected. Without this, a peer could keep the
+    // message handler busy by repeating old headers: the proof cache cannot hold the whole
+    // chain, and never holds a proof that was only loaded from disk.
+    std::span<const CBlockHeader> new_headers{headers};
     if (m_chainparams.GetConsensus().fYespowerSugar) {
         LOCK(cs_main);
-        for (const auto& header : headers) {
-            if (const auto* index{m_chainman.m_blockman.LookupBlockIndex(header.GetHash())}) {
-                // Only live, genuinely checked proof evidence can refill the
-                // bounded cache; disk/TREE status alone cannot authorize this.
-                CacheVerifiedBlockIndexProof(*index, m_chainparams.GetConsensus());
-            }
+        while (!new_headers.empty() && m_chainman.m_blockman.LookupBlockIndex(new_headers.front().GetHash())) {
+            new_headers = new_headers.subspan(1);
         }
     }
     // Do these headers have proof-of-work matching what's claimed?
@@ -2709,19 +2715,13 @@ bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, 
             lead_elapsed = std::chrono::duration_cast<std::chrono::microseconds>(SteadyClock::now() - start);
         };
     }
-    const bool valid{m_header_pow_verifier.Check(headers, m_chainparams.GetConsensus(), established_presync, after_first_proof)};
+    const bool valid{m_header_pow_verifier.Check(new_headers, m_chainparams.GetConsensus(), established_presync, after_first_proof)};
     if (!valid) {
         Misbehaving(peer, "header with invalid proof of work");
         return false;
     }
     if (measure_proof_time) {
         *local_proof_time = std::chrono::duration_cast<std::chrono::microseconds>(SteadyClock::now() - proof_started) - lead_elapsed;
-    }
-
-    // Are these headers connected to each other?
-    if (!CheckHeadersAreContinuous(headers)) {
-        Misbehaving(peer, "non-continuous headers sequence");
-        return false;
     }
     return true;
 }
