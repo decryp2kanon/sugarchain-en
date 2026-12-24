@@ -456,6 +456,21 @@ BOOST_FIXTURE_TEST_CASE(ListCoinsTest, ListCoinsTestingSetup)
     BOOST_CHECK_EQUAL(list.begin()->second.size(), 2U);
 }
 
+// With 5-second blocks, coins exceed 9999999 confirmations after 19 months. They must
+// remain available for spending like the balance that includes them.
+BOOST_FIXTURE_TEST_CASE(old_coins_remain_available, ListCoinsTestingSetup)
+{
+    LOCK(wallet->cs_wallet);
+    wallet->SetLastBlockProcessed(20'000'000, wallet->GetLastBlockHash());
+
+    const CAmount balance{GetBalance(*wallet).m_mine_trusted};
+    BOOST_CHECK_GT(balance, 0);
+    const CCoinControl coin_control;
+    BOOST_CHECK_EQUAL(AvailableCoins(*wallet, &coin_control).GetTotalAmount(), balance);
+    BOOST_CHECK_EQUAL(AvailableCoins(*wallet).GetTotalAmount(), balance);
+    BOOST_CHECK_EQUAL(ListCoins(*wallet).size(), 1U);
+}
+
 void TestCoinsResult(ListCoinsTest& context, OutputType out_type, CAmount amount,
                      std::map<OutputType, size_t>& expected_coins_sizes)
 {
