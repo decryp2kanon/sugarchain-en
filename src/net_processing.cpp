@@ -150,10 +150,12 @@ static_assert(MAX_BLOCKTXN_DEPTH <= MIN_BLOCKS_TO_KEEP, "MAX_BLOCKTXN_DEPTH too 
  *  degree of disordering of blocks on disk (which make reindexing and pruning harder). We'll probably
  *  want to make this a per-peer adaptive value at some point. */
 static const unsigned int BLOCK_DOWNLOAD_WINDOW = 1024;
-/** Block download timeout base, expressed in multiples of the block interval (i.e. 10 min) */
-static constexpr double BLOCK_DOWNLOAD_TIMEOUT_BASE = 1;
-/** Additional block download timeout per parallel downloading peer (i.e. 5 min) */
-static constexpr double BLOCK_DOWNLOAD_TIMEOUT_PER_PEER = 0.5;
+/** Block download timeout base. Transfer time depends on the block size and the link, not on the
+ *  block interval: five seconds would require 6.4 Mbit/s for a full block. The official client
+ *  also keeps Bitcoin's 10 minutes. */
+static constexpr auto BLOCK_DOWNLOAD_TIMEOUT_BASE{10min};
+/** Additional block download timeout per parallel downloading peer */
+static constexpr auto BLOCK_DOWNLOAD_TIMEOUT_PER_PEER{5min};
 /** Maximum number of headers to announce when relaying blocks with headers message.*/
 static const unsigned int MAX_BLOCKS_TO_ANNOUNCE = 8;
 /** Minimum blocks required to signal NODE_NETWORK_LIMITED */
@@ -6301,16 +6303,15 @@ bool PeerManagerImpl::SendMessages(CNode& node)
             }
             return true;
         }
-        // In case there is a block that has been in flight from this peer for block_interval * (1 + 0.5 * N)
-        // (with N the number of peers from which we're downloading validated blocks), disconnect due to timeout.
+        // In case there is a block that has been in flight from this peer for 10 + 5 * N minutes (with N the
+        // number of other peers from which we're downloading validated blocks), disconnect due to timeout.
         // We compensate for other peers to prevent killing off peers due to our own downstream link
         // being saturated. We only count validated in-flight blocks so peers can't advertise non-existing block hashes
         // to unreasonably increase our timeout.
         if (state.vBlocksInFlight.size() > 0) {
             QueuedBlock &queuedBlock = state.vBlocksInFlight.front();
             int nOtherPeersWithValidatedDownloads = m_peers_downloading_from - 1;
-            const auto deadline{state.m_downloading_since + std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::seconds{consensusParams.nPowTargetSpacing} * (BLOCK_DOWNLOAD_TIMEOUT_BASE + BLOCK_DOWNLOAD_TIMEOUT_PER_PEER * nOtherPeersWithValidatedDownloads))};
+            const std::chrono::microseconds deadline{state.m_downloading_since + BLOCK_DOWNLOAD_TIMEOUT_BASE + BLOCK_DOWNLOAD_TIMEOUT_PER_PEER * nOtherPeersWithValidatedDownloads};
             if (current_time > deadline) {
                 // Local message processing may take longer than the download interval.
                 // Give a matching, timely frame at the head of the queue one normal dispatch pass.
