@@ -17,6 +17,8 @@
 #include <key_io.h>
 #include <node/blockstorage.h>
 #include <node/types.h>
+#include <policy/feerate.h>
+#include <policy/fees/block_policy_estimator.h>
 #include <policy/policy.h>
 #include <rpc/server.h>
 #include <script/solver.h>
@@ -31,6 +33,7 @@
 #include <validationinterface.h>
 #include <wallet/coincontrol.h>
 #include <wallet/context.h>
+#include <wallet/fees.h>
 #include <wallet/receive.h>
 #include <wallet/scriptpubkeyman.h>
 #include <wallet/spend.h>
@@ -843,6 +846,25 @@ BOOST_FIXTURE_TEST_CASE(CreateWalletWithoutChain, BasicTestingSetup)
     auto wallet = TestCreateWallet(context);
     BOOST_CHECK(wallet);
     WaitForDeleteWallet(std::move(wallet));
+}
+
+BOOST_FIXTURE_TEST_CASE(default_wallet_sends_without_fee_estimate, TestChain100Setup)
+{
+    // Sugarchain blocks usually carry too few transactions for fee estimation. As in
+    // the official client, a wallet with default settings must fall back to a fixed
+    // rate instead of refusing to send.
+    m_args.ForceSetArg("-unsafesqlitesync", "1");
+    WalletContext context;
+    context.args = &m_args;
+    context.chain = m_node.chain.get();
+    auto wallet = TestCreateWallet(context);
+
+    BOOST_CHECK(wallet->m_allow_fallback_fee);
+    FeeCalculation fee_calculation;
+    BOOST_CHECK(GetMinimumFeeRate(*wallet, CCoinControl{}, &fee_calculation) == CFeeRate{20000});
+    BOOST_CHECK(fee_calculation.reason == FeeReason::FALLBACK);
+
+    TestUnloadWallet(std::move(wallet));
 }
 
 BOOST_FIXTURE_TEST_CASE(RemoveTxs, TestChain100Setup)
