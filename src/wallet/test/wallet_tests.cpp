@@ -589,6 +589,21 @@ BOOST_FIXTURE_TEST_CASE(native_mainnet_output_policy, TestingSetup)
     // Explicit selection remains an override; ReserveDestination above is the
     // final admission guard, including when callers request bech32m explicitly.
     BOOST_CHECK(wallet.TransactionChangeType(OutputType::BECH32M, taproot) == OutputType::BECH32M);
+
+    // Sending to a Taproot address would give the coins to anyone who takes them.
+    for (const auto& recipients : {native_segwit, nested_segwit, legacy}) {
+        BOOST_CHECK(wallet.IsDestinationSupported(recipients.front().dest));
+    }
+    BOOST_CHECK(!wallet.IsDestinationSupported(WitnessV1Taproot{}));
+    const std::string anyone_can_spend{"Taproot is not active on this network. Anyone could spend coins sent to a Taproot address."};
+    const auto taproot_recipient{CreateTransaction(wallet, taproot, /*change_pos=*/std::nullopt, CCoinControl{})};
+    BOOST_REQUIRE(!taproot_recipient);
+    BOOST_CHECK_EQUAL(util::ErrorString(taproot_recipient).original, anyone_can_spend);
+    CCoinControl coin_control;
+    coin_control.destChange = WitnessV1Taproot{};
+    const auto taproot_change{CreateTransaction(wallet, native_segwit, /*change_pos=*/std::nullopt, coin_control)};
+    BOOST_REQUIRE(!taproot_change);
+    BOOST_CHECK_EQUAL(util::ErrorString(taproot_change).original, anyone_can_spend);
     {
         ReserveDestination reserve(&wallet, OutputType::BECH32);
         auto change = reserve.GetReservedDestination(true);
@@ -616,6 +631,7 @@ BOOST_FIXTURE_TEST_CASE(regtest_output_policy_unchanged, RegtestOutputPolicySetu
         wallet.SetupDescriptorScriptPubKeyMans(batch, master);
     }
     BOOST_CHECK(wallet.IsOutputTypeSupported(OutputType::BECH32M));
+    BOOST_CHECK(wallet.IsDestinationSupported(WitnessV1Taproot{}));
     BOOST_CHECK_EQUAL(wallet.GetAllScriptPubKeyMans().size(), 8U);
     BOOST_REQUIRE(wallet.GetScriptPubKeyMan(OutputType::BECH32M, false));
     BOOST_REQUIRE(wallet.GetScriptPubKeyMan(OutputType::BECH32M, true));

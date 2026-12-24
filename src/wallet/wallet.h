@@ -782,6 +782,8 @@ public:
 
     /** Whether the selected network supports generating new destinations of this type. */
     bool IsOutputTypeSupported(OutputType type) const;
+    /** Whether the selected network protects coins that are sent to this destination. */
+    bool IsDestinationSupported(const CTxDestination& dest) const;
 
     util::Result<CTxDestination> GetNewDestination(OutputType type, const std::string& label);
     util::Result<CTxDestination> GetNewChangeDestination(OutputType type);
